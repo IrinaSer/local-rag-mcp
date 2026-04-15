@@ -87,7 +87,26 @@ def retrieve(query: str):
     faiss.normalize_L2(q_emb)
 
     scores, ids = index.search(q_emb, TOP_K)
-    return [chunks[i] for i in ids[0]]
+    
+    retrieved_chunks = []
+    print("\n[SEARCH DEBUG] --- Retrieval Results ---")
+    
+    for idx, (score, chunk_id) in enumerate(zip(scores[0], ids[0])):
+        if chunk_id == -1: # FAISS returns -1 if not enough chunks are found
+            continue
+            
+        chunk = chunks[chunk_id]
+        preview = chunk['text'][:50].replace('\n', ' ')
+        
+        print(f"[SEARCH DEBUG] Rank: {idx+1}")
+        print(f"Chunk ID: {chunk_id}")
+        print(f"Score: {score:.4f}")
+        print(f"Preview: {preview}...")
+        
+        retrieved_chunks.append(chunk)
+
+    print("[SEARCH DEBUG] ---------------------------\n")
+    return retrieved_chunks
 
 
 def build_prompt(query, contexts):
