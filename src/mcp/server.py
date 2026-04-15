@@ -5,6 +5,7 @@ import sys
 # Add parent directory to path for config import
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from config import DOCUMENTS_DIR
+from rag.query import retrieve_hybrid
 
 mcp = FastMCP("doc-tools", version="1.0.0")
 
@@ -49,24 +50,20 @@ def list_documents() -> str:
 
 @mcp.tool
 def search_documents(query: str) -> str:
-    """Searches for documents by name (case-insensitive)."""
+    """Searches the knowledge base using hybrid BM25 + vector retrieval with RRF fusion."""
     try:
-        base_dir = Path(DOCUMENTS_DIR)
-        if not base_dir.exists():
-            return f"Error: Documents directory {DOCUMENTS_DIR} does not exist"
-        
-        query_lower = query.lower()
-        matches = []
-        
-        for path in base_dir.rglob("*"):
-            if path.is_file() and path.suffix.lower() in {".txt", ".md", ".pdf", ".docx"}:
-                if query_lower in path.name.lower():
-                    matches.append(str(path.relative_to(base_dir)))
-        
-        if not matches:
-            return f"No documents found matching '{query}'"
-        
-        return "\n".join(f"- {doc}" for doc in sorted(matches))
+        results = retrieve_hybrid(query)
+
+        if not results:
+            return f"No results found for '{query}'"
+
+        parts = []
+        for i, chunk in enumerate(results, 1):
+            source = chunk.get('source', 'Unknown')
+            text = chunk.get('text', '').strip()
+            parts.append(f"[{i}] Source: {source}\n{text}")
+
+        return "\n\n---\n\n".join(parts)
     except Exception as e:
         return f"Error searching documents: {str(e)}"
 
